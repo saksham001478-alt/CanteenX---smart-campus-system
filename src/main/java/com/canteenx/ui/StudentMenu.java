@@ -1,71 +1,67 @@
 package com.canteenx.ui;
 
-import com.canteenx.exceptions.FoodNotFoundException;
+import com.canteenx.database.CanteenDataManager;
 import com.canteenx.exceptions.InsufficientStockException;
 import com.canteenx.exceptions.InvalidOrderException;
-import com.canteenx.model.Category;
 import com.canteenx.model.FoodItem;
 import com.canteenx.model.Order;
 import com.canteenx.model.OrderItem;
 import com.canteenx.model.Student;
-import com.canteenx.service.FoodService;
-import com.canteenx.service.OrderService;
-import com.canteenx.util.GenericRepository;
 import com.canteenx.util.InputValidator;
 
-import java.sql.SQLException;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Scanner;
 
 /**
- * Terminal UI menu for logged-in students.
- * Provides menu browsing, food searching, cart-based ordering,
- * token tracking, and order history viewing.
- * Demonstrates Collections (ArrayList, Iterator), Generics (GenericRepository),
- * and Stream API / Lambdas.
+ * Student Dashboard Menu.
+ * Demonstrates:
+ * - ArrayList for cart items
+ * - Comparable & Comparator for sorting menu
+ * - Iterator for traversing order history
+ * - Custom Exceptions handling (InsufficientStockException, InvalidOrderException)
  */
 public class StudentMenu {
 
     private final Scanner scanner;
     private final Student student;
-    private final FoodService foodService;
-    private final OrderService orderService;
+    private final CanteenDataManager dataManager;
 
     public StudentMenu(Scanner scanner, Student student) {
         this.scanner = scanner;
         this.student = student;
-        this.foodService = new FoodService();
-        this.orderService = new OrderService();
+        this.dataManager = CanteenDataManager.getInstance();
     }
 
-    /**
-     * Main display loop for student operations.
-     */
     public void display() {
         boolean active = true;
 
         while (active) {
-            printStudentHeader();
+            System.out.println();
+            System.out.println("========================================");
+            System.out.println("           STUDENT DASHBOARD            ");
+            System.out.println("  Welcome, " + student.getName() + " (" + student.getStudentId() + ")");
+            System.out.println("========================================");
             System.out.println("  1. View Food Menu");
-            System.out.println("  2. Search & Filter Food");
-            System.out.println("  3. Place Order");
-            System.out.println("  4. Track Order");
-            System.out.println("  5. Order History");
+            System.out.println("  2. Search Food Items");
+            System.out.println("  3. Place an Order");
+            System.out.println("  4. Track Order by Token");
+            System.out.println("  5. View Order History");
             System.out.println("  6. Logout");
             System.out.println();
-            System.out.print("  Enter your choice: ");
+            System.out.print("  Enter choice (1-6): ");
 
             int choice = InputValidator.readIntChoice(scanner);
 
             switch (choice) {
                 case 1:
-                    viewFoodMenu();
+                    viewMenu();
                     break;
                 case 2:
-                    searchFoodMenu();
+                    searchMenu();
                     break;
                 case 3:
                     placeOrder();
@@ -77,386 +73,214 @@ public class StudentMenu {
                     viewOrderHistory();
                     break;
                 case 6:
-                    System.out.println("\n  Logging out... See you soon, " + student.getName() + "!");
+                    System.out.println("\n  Logged out successfully. See you again!");
                     active = false;
                     break;
                 default:
-                    System.out.println("\n  [ERROR] Invalid choice. Please enter 1-6.");
+                    System.out.println("\n  [ERROR] Please enter a valid number (1-6).");
             }
         }
     }
 
-    private void printStudentHeader() {
-        System.out.println();
-        System.out.println("========================================");
-        System.out.println("           STUDENT DASHBOARD            ");
-        System.out.println("  Welcome, " + student.getName() + " (" + student.getStudentId() + ")");
-        System.out.println("========================================");
-        System.out.println();
+    private void viewMenu() {
+        List<FoodItem> items = dataManager.getAvailableFoodItems();
+        System.out.println("\n=================== CANTEEN MENU ===================");
+        printTable(items);
     }
 
-    /**
-     * Displays all available food items organized in a clean table.
-     */
-    private void viewFoodMenu() {
-        System.out.println();
-        System.out.println("========================================");
-        System.out.println("             FOOD MENU                  ");
-        System.out.println("========================================");
+    private void searchMenu() {
+        System.out.println("\n--- Search & Filter Menu ---");
+        System.out.println("  1. Search by Food Name");
+        System.out.println("  2. Sort by Price (Low to High)");
+        System.out.println("  3. Sort by Price (High to Low)");
+        System.out.print("  Enter option: ");
 
-        try {
-            List<FoodItem> items = foodService.getAvailableFoodItems();
-            if (items.isEmpty()) {
-                System.out.println("  [INFO] No food items currently available.");
-                return;
+        int opt = InputValidator.readIntChoice(scanner);
+        List<FoodItem> items = dataManager.getAvailableFoodItems();
+
+        if (opt == 1) {
+            System.out.print("  Enter name keyword (e.g. Dosa, Chai, Burger): ");
+            String kw = scanner.nextLine().trim().toLowerCase();
+            List<FoodItem> found = new ArrayList<>();
+            for (FoodItem item : items) {
+                if (item.getName().toLowerCase().contains(kw)) {
+                    found.add(item);
+                }
             }
-
-            displayFoodTable(items);
-        } catch (SQLException e) {
-            System.out.println("  [ERROR] Database error fetching menu: " + e.getMessage());
+            if (found.isEmpty()) {
+                System.out.println("  [INFO] No food items found matching: " + kw);
+            } else {
+                printTable(found);
+            }
+        } else if (opt == 2) {
+            // Sort Low to High using natural Comparable<FoodItem>
+            Collections.sort(items);
+            System.out.println("\n--- Sorted by Price (Low to High) ---");
+            printTable(items);
+        } else if (opt == 3) {
+            // Sort High to Low using Comparator
+            items.sort(Comparator.comparingDouble(FoodItem::getPrice).reversed());
+            System.out.println("\n--- Sorted by Price (High to Low) ---");
+            printTable(items);
         }
     }
 
-    /**
-     * Submenu for searching, filtering, and sorting food items.
-     * Demonstrates GenericRepository and Stream/Lambda usage.
-     */
-    private void searchFoodMenu() {
-        try {
-            List<FoodItem> allAvailable = foodService.getAvailableFoodItems();
-            if (allAvailable.isEmpty()) {
-                System.out.println("  [INFO] No food items available to search.");
-                return;
-            }
-
-            // Using GenericRepository to manage and query food items
-            GenericRepository<FoodItem> repo = new GenericRepository<>(allAvailable);
-
-            System.out.println();
-            System.out.println("--- Search & Filter Options ---");
-            System.out.println("  1. Search by Food Name");
-            System.out.println("  2. Filter by Category");
-            System.out.println("  3. Sort by Price (Low to High)");
-            System.out.println("  4. Sort by Price (High to Low)");
-            System.out.println("  5. Back");
-            System.out.print("  Enter choice: ");
-
-            int subChoice = InputValidator.readIntChoice(scanner);
-
-            switch (subChoice) {
-                case 1:
-                    System.out.print("  Enter keyword to search: ");
-                    String keyword = scanner.nextLine().trim();
-                    if (!InputValidator.isNonEmpty(keyword)) {
-                        System.out.println("  [ERROR] Keyword cannot be empty.");
-                        return;
-                    }
-                    // Filter using GenericRepository with Lambda Predicate
-                    List<FoodItem> searchResults = repo.filter(
-                            item -> item.getName().toLowerCase().contains(keyword.toLowerCase())
-                    );
-                    if (searchResults.isEmpty()) {
-                        System.out.println("  [INFO] No matching items found for: " + keyword);
-                    } else {
-                        System.out.println("\n  Found " + searchResults.size() + " matching item(s):");
-                        displayFoodTable(searchResults);
-                    }
-                    break;
-
-                case 2:
-                    List<Category> categories = foodService.getAllCategories();
-                    System.out.println("\n  Available Categories:");
-                    for (Category cat : categories) {
-                        System.out.printf("  [%d] %s%n", cat.getId(), cat.getName());
-                    }
-                    System.out.print("  Enter Category ID: ");
-                    int catId = InputValidator.readIntChoice(scanner);
-                    List<FoodItem> catItems = repo.filter(item -> item.getCategoryId() == catId);
-                    if (catItems.isEmpty()) {
-                        System.out.println("  [INFO] No items found in this category.");
-                    } else {
-                        displayFoodTable(catItems);
-                    }
-                    break;
-
-                case 3:
-                    // Sort Low to High using GenericRepository and Comparator
-                    List<FoodItem> lowToHigh = repo.sort(Comparator.comparingDouble(FoodItem::getPrice));
-                    System.out.println("\n  Menu Sorted by Price (Low to High):");
-                    displayFoodTable(lowToHigh);
-                    break;
-
-                case 4:
-                    // Sort High to Low using reversed comparator
-                    List<FoodItem> highToLow = repo.sort(Comparator.comparingDouble(FoodItem::getPrice).reversed());
-                    System.out.println("\n  Menu Sorted by Price (High to Low):");
-                    displayFoodTable(highToLow);
-                    break;
-
-                case 5:
-                    return;
-
-                default:
-                    System.out.println("  [ERROR] Invalid option.");
-            }
-        } catch (SQLException e) {
-            System.out.println("  [ERROR] Database error: " + e.getMessage());
-        }
-    }
-
-    /**
-     * Handles food item selection, cart management, inventory verification,
-     * and order confirmation with unique token generation.
-     */
     private void placeOrder() {
-        System.out.println();
-        System.out.println("========================================");
-        System.out.println("             PLACE AN ORDER             ");
-        System.out.println("========================================");
+        List<FoodItem> available = dataManager.getAvailableFoodItems();
+        if (available.isEmpty()) {
+            System.out.println("\n  [INFO] No food items available right now.");
+            return;
+        }
 
-        try {
-            List<FoodItem> availableItems = foodService.getAvailableFoodItems();
-            if (availableItems.isEmpty()) {
-                System.out.println("  [INFO] Canteen menu is currently empty.");
-                return;
+        System.out.println("\n================= AVAILABLE FOOD ITEMS =================");
+        printTable(available);
+
+        List<OrderItem> cart = new ArrayList<>();
+        boolean adding = true;
+
+        while (adding) {
+            System.out.print("\n  Enter Food Item ID (or 0 to checkout): ");
+            int foodId = InputValidator.readIntChoice(scanner);
+
+            if (foodId == 0) {
+                if (cart.isEmpty()) {
+                    System.out.println("  Cart is empty. Order cancelled.");
+                    return;
+                }
+                break;
             }
 
-            displayFoodTable(availableItems);
+            FoodItem food = dataManager.getFoodItemById(foodId);
+            if (food == null || !food.isAvailable()) {
+                System.out.println("  [ERROR] Invalid food ID. Please select from the table above.");
+                continue;
+            }
 
-            // ArrayList used for dynamic cart items
-            List<OrderItem> cart = new ArrayList<>();
-            boolean addingItems = true;
+            System.out.print("  Enter Quantity for " + food.getName() + " (In Stock: " + food.getStock() + "): ");
+            int qty = InputValidator.readIntChoice(scanner);
 
-            while (addingItems) {
-                System.out.println();
-                System.out.print("  Enter Food Item ID to add (or 0 to finish): ");
-                int foodId = InputValidator.readIntChoice(scanner);
+            if (qty <= 0) {
+                System.out.println("  [ERROR] Quantity must be at least 1.");
+                continue;
+            }
 
-                if (foodId == 0) {
-                    if (cart.isEmpty()) {
-                        System.out.println("  Cart is empty. Order cancelled.");
-                        return;
-                    }
-                    addingItems = false;
+            if (qty > food.getStock()) {
+                System.out.println("  [ERROR] Only " + food.getStock() + " available in stock.");
+                continue;
+            }
+
+            // Check if already in cart
+            boolean exists = false;
+            for (OrderItem oi : cart) {
+                if (oi.getFoodItemId() == foodId) {
+                    oi.setQuantity(oi.getQuantity() + qty);
+                    oi.setSubtotal(oi.getQuantity() * oi.getPrice());
+                    exists = true;
+                    System.out.println("  Updated quantity in cart (" + oi.getQuantity() + " total).");
                     break;
                 }
-
-                // Verify food item exists
-                FoodItem selectedItem = null;
-                for (FoodItem item : availableItems) {
-                    if (item.getId() == foodId) {
-                        selectedItem = item;
-                        break;
-                    }
-                }
-
-                if (selectedItem == null) {
-                    System.out.println("  [ERROR] Invalid Food Item ID. Please choose from the list.");
-                    continue;
-                }
-
-                System.out.print("  Enter Quantity for " + selectedItem.getName() + ": ");
-                int qty = InputValidator.readIntChoice(scanner);
-                if (qty <= 0) {
-                    System.out.println("  [ERROR] Quantity must be greater than 0.");
-                    continue;
-                }
-
-                // Check if already in cart - if so, update quantity
-                boolean alreadyInCart = false;
-                for (OrderItem existingItem : cart) {
-                    if (existingItem.getFoodItemId() == foodId) {
-                        existingItem.setQuantity(existingItem.getQuantity() + qty);
-                        existingItem.setSubtotal(existingItem.getQuantity() * existingItem.getPrice());
-                        alreadyInCart = true;
-                        System.out.println("  Updated quantity in cart (" + existingItem.getQuantity() + " total).");
-                        break;
-                    }
-                }
-
-                if (!alreadyInCart) {
-                    OrderItem orderItem = new OrderItem();
-                    orderItem.setFoodItemId(selectedItem.getId());
-                    orderItem.setFoodItemName(selectedItem.getName());
-                    orderItem.setQuantity(qty);
-                    orderItem.setPrice(selectedItem.getPrice());
-                    orderItem.setSubtotal(qty * selectedItem.getPrice());
-                    cart.add(orderItem);
-                    System.out.println("  Added " + selectedItem.getName() + " x" + qty + " to cart.");
-                }
-
-                System.out.print("  Add another item? (y/n): ");
-                String more = scanner.nextLine().trim();
-                if (!more.equalsIgnoreCase("y") && !more.equalsIgnoreCase("yes")) {
-                    addingItems = false;
-                }
             }
 
-            // Display Cart Summary
-            System.out.println();
-            System.out.println("========================================");
-            System.out.println("             CART SUMMARY               ");
-            System.out.println("========================================");
-            System.out.printf("  %-4s %-20s %-5s %-10s %-10s%n", "No", "Item", "Qty", "Price", "Subtotal");
-            System.out.println("  --------------------------------------------------");
-
-            double total = 0.0;
-            int itemIndex = 1;
-            for (OrderItem oi : cart) {
-                System.out.printf("  %-4d %-20s %-5d Rs %-7.2f Rs %-8.2f%n",
-                        itemIndex++, oi.getFoodItemName(), oi.getQuantity(), oi.getPrice(), oi.getSubtotal());
-                total += oi.getSubtotal();
-            }
-            System.out.println("  --------------------------------------------------");
-            System.out.printf("  TOTAL AMOUNT PAYABLE: Rs %.2f%n", total);
-            System.out.println("========================================");
-
-            System.out.print("  Confirm order and generate token? (y/n): ");
-            String confirm = scanner.nextLine().trim();
-            if (!confirm.equalsIgnoreCase("y") && !confirm.equalsIgnoreCase("yes")) {
-                System.out.println("  [INFO] Order discarded by user.");
-                return;
+            if (!exists) {
+                OrderItem oi = new OrderItem(0, 0, food.getId(), food.getName(), qty, food.getPrice());
+                cart.add(oi);
+                System.out.println("  Added " + food.getName() + " x" + qty + " to cart.");
             }
 
-            // Place order through OrderService (handles stock deduction and atomic transaction)
-            Order confirmedOrder = orderService.placeOrder(student.getId(), cart);
-
-            System.out.println();
-            System.out.println("========================================");
-            System.out.println("        ORDER PLACED SUCCESSFULLY!      ");
-            System.out.println("========================================");
-            System.out.println("  >>> YOUR ORDER TOKEN: " + confirmedOrder.getOrderToken() + " <<<");
-            System.out.printf("  Order ID    : %d%n", confirmedOrder.getId());
-            System.out.printf("  Total Amount: Rs %.2f%n", confirmedOrder.getTotalAmount());
-            System.out.printf("  Status      : %s%n", confirmedOrder.getStatus());
-            System.out.println("  Please show this token at the counter to collect your food.");
-            System.out.println("========================================");
-
-        } catch (InsufficientStockException e) {
-            System.out.println("\n  [ORDER REJECTED] " + e.getMessage());
-        } catch (InvalidOrderException e) {
-            System.out.println("\n  [INVALID ORDER] " + e.getMessage());
-        } catch (SQLException e) {
-            System.out.println("\n  [DATABASE ERROR] Could not place order: " + e.getMessage());
+            System.out.print("  Add another item? (y/n): ");
+            String ans = scanner.nextLine().trim();
+            if (!ans.equalsIgnoreCase("y") && !ans.equalsIgnoreCase("yes")) {
+                adding = false;
+            }
         }
-    }
 
-    /**
-     * Tracks an order using order token or order ID.
-     */
-    private void trackOrder() {
-        System.out.println();
-        System.out.println("========================================");
-        System.out.println("             TRACK ORDER                ");
-        System.out.println("========================================");
-        System.out.print("  Enter Order Token (e.g. CX-12345): ");
-        String token = scanner.nextLine().trim();
+        // Show Cart Summary
+        System.out.println("\n==================== YOUR CART ====================");
+        double total = 0.0;
+        int num = 1;
+        for (OrderItem oi : cart) {
+            System.out.printf("  %d. %-22s x %-2d  Rs %-7.2f = Rs %.2f%n",
+                    num++, oi.getFoodItemName(), oi.getQuantity(), oi.getPrice(), oi.getSubtotal());
+            total += oi.getSubtotal();
+        }
+        System.out.println("---------------------------------------------------");
+        System.out.printf("  TOTAL PAYABLE: Rs %.2f%n", total);
+        System.out.println("===================================================");
 
-        if (!InputValidator.isNonEmpty(token)) {
-            System.out.println("  [ERROR] Token cannot be empty.");
+        System.out.print("  Confirm and generate order token? (y/n): ");
+        String confirm = scanner.nextLine().trim();
+        if (!confirm.equalsIgnoreCase("y") && !confirm.equalsIgnoreCase("yes")) {
+            System.out.println("  [INFO] Order discarded.");
             return;
         }
 
         try {
-            Order order = orderService.getOrderByToken(token);
-            if (order == null) {
-                System.out.println("  [ERROR] No order found with token: " + token);
-                return;
-            }
-
-            displayOrderDetails(order);
-        } catch (SQLException e) {
-            System.out.println("  [ERROR] Database error: " + e.getMessage());
+            Order order = dataManager.placeOrder(student.getId(), student.getName(), cart);
+            System.out.println("\n========================================");
+            System.out.println("       ORDER PLACED SUCCESSFULLY!       ");
+            System.out.println("========================================");
+            System.out.println("  >>> YOUR ORDER TOKEN: " + order.getOrderToken() + " <<<");
+            System.out.printf("  Total Amount : Rs %.2f%n", order.getTotalAmount());
+            System.out.printf("  Order Status : %s%n", order.getStatus());
+            System.out.println("  Please collect your meal when token is called!");
+            System.out.println("========================================");
+        } catch (InsufficientStockException | InvalidOrderException e) {
+            System.out.println("\n  [ORDER FAILED] " + e.getMessage());
         }
     }
 
-    /**
-     * Views past orders for the logged-in student.
-     * Demonstrates Iterator usage for traversing the collection.
-     */
+    private void trackOrder() {
+        System.out.print("\n  Enter your Order Token (e.g. CX-12345): ");
+        String token = scanner.nextLine().trim();
+
+        Order order = dataManager.getOrderByToken(token);
+        if (order == null) {
+            System.out.println("  [ERROR] No order found with token: " + token);
+            return;
+        }
+
+        System.out.println("\n----------------- ORDER DETAILS -----------------");
+        System.out.println("  Token        : " + order.getOrderToken());
+        System.out.println("  Student Name : " + order.getStudentName());
+        System.out.println("  Status       : " + order.getStatus());
+        System.out.printf("  Total Amount : Rs %.2f%n", order.getTotalAmount());
+        System.out.println("  Items:");
+        for (OrderItem oi : order.getItems()) {
+            System.out.printf("    - %-20s x %d (Rs %.2f)%n", oi.getFoodItemName(), oi.getQuantity(), oi.getSubtotal());
+        }
+        System.out.println("-------------------------------------------------");
+    }
+
     private void viewOrderHistory() {
-        System.out.println();
-        System.out.println("========================================");
-        System.out.println("             ORDER HISTORY              ");
-        System.out.println("========================================");
-
-        try {
-            List<Order> orders = orderService.getStudentOrders(student.getId());
-
-            if (orders == null || orders.isEmpty()) {
-                System.out.println("  [INFO] You have not placed any orders yet.");
-                return;
-            }
-
-            System.out.println("  Total orders found: " + orders.size());
-            System.out.println();
-
-            // Demonstrating Iterator traversal
-            Iterator<Order> iterator = orders.iterator();
-            int count = 1;
-            while (iterator.hasNext()) {
-                Order ord = iterator.next();
-                System.out.printf("  [%d] Token: %-12s | Date: %-16s | Rs %-8.2f | Status: %s%n",
-                        count++,
-                        ord.getOrderToken(),
-                        ord.getOrderDate() != null ? ord.getOrderDate().toString().substring(0, 16) : "N/A",
-                        ord.getTotalAmount(),
-                        ord.getStatus());
-            }
-
-            System.out.println();
-            System.out.print("  Enter order number to view full details (or 0 to return): ");
-            int orderChoice = InputValidator.readIntChoice(scanner);
-
-            if (orderChoice > 0 && orderChoice <= orders.size()) {
-                Order selected = orders.get(orderChoice - 1);
-                // Fetch full order with items if needed
-                Order fullOrder = orderService.getOrderById(selected.getId());
-                displayOrderDetails(fullOrder != null ? fullOrder : selected);
-            }
-        } catch (SQLException e) {
-            System.out.println("  [ERROR] Database error: " + e.getMessage());
+        List<Order> history = dataManager.getOrdersByStudent(student.getId());
+        if (history.isEmpty()) {
+            System.out.println("\n  [INFO] You haven't placed any orders yet.");
+            return;
         }
+
+        System.out.println("\n================= YOUR ORDER HISTORY =================");
+        // Demonstrating Iterator (Lec 6-7)
+        Iterator<Order> it = history.iterator();
+        int count = 1;
+        while (it.hasNext()) {
+            Order o = it.next();
+            System.out.printf("  [%d] Token: %-10s | Rs %-7.2f | Status: %s%n",
+                    count++, o.getOrderToken(), o.getTotalAmount(), o.getStatus());
+        }
+        System.out.println("======================================================");
     }
 
-    private void displayFoodTable(List<FoodItem> items) {
-        System.out.println("  ------------------------------------------------------------------");
-        System.out.printf("  %-4s %-22s %-16s %-10s %-10s%n", "ID", "Name", "Category", "Price", "Status");
-        System.out.println("  ------------------------------------------------------------------");
+    private void printTable(List<FoodItem> items) {
+        System.out.printf("  %-4s %-22s %-12s %-10s %-8s%n", "ID", "Name", "Category", "Price", "Stock");
+        System.out.println("  ------------------------------------------------------------");
         for (FoodItem item : items) {
-            System.out.printf("  %-4d %-22s %-16s Rs %-7.2f %-10s%n",
+            System.out.printf("  %-4d %-22s %-12s Rs %-7.2f %-8d%n",
                     item.getId(),
                     item.getName(),
                     item.getCategoryName() != null ? item.getCategoryName() : "General",
                     item.getPrice(),
-                    item.isAvailable() ? "Available" : "Sold Out");
+                    item.getStock());
         }
-        System.out.println("  ------------------------------------------------------------------");
-    }
-
-    private void displayOrderDetails(Order order) {
-        System.out.println();
-        System.out.println("----------------------------------------");
-        System.out.println("           ORDER DETAILS                ");
-        System.out.println("----------------------------------------");
-        System.out.println("  Order ID     : " + order.getId());
-        System.out.println("  Token        : " + order.getOrderToken());
-        System.out.println("  Status       : " + order.getStatus());
-        System.out.println("  Date & Time  : " + (order.getOrderDate() != null ? order.getOrderDate().toString() : "N/A"));
-        System.out.println("  Items ordered:");
-
-        if (order.getItems() != null && !order.getItems().isEmpty()) {
-            for (OrderItem item : order.getItems()) {
-                System.out.printf("    - %-20s x %d (Rs %.2f each) = Rs %.2f%n",
-                        item.getFoodItemName(),
-                        item.getQuantity(),
-                        item.getPrice(),
-                        item.getSubtotal());
-            }
-        } else {
-            System.out.println("    (No individual item records available)");
-        }
-        System.out.printf("  Total Amount : Rs %.2f%n", order.getTotalAmount());
-        System.out.println("----------------------------------------");
+        System.out.println("  ------------------------------------------------------------");
     }
 }

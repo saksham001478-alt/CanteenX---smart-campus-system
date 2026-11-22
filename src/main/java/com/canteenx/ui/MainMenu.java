@@ -1,32 +1,28 @@
 package com.canteenx.ui;
 
+import com.canteenx.database.CanteenDataManager;
 import com.canteenx.exceptions.InvalidLoginException;
 import com.canteenx.model.Admin;
 import com.canteenx.model.Student;
 import com.canteenx.model.User;
-import com.canteenx.service.AuthenticationService;
 import com.canteenx.util.InputValidator;
-import com.canteenx.util.ReportExporter;
 
 import java.util.Scanner;
 
 /**
- * Main entry menu of the CanteenX application.
- * Handles user registration, login, and navigation to role-specific menus.
+ * Main console menu for CanteenX.
+ * Easy to navigate, menu-driven interface with Scanner.
  */
 public class MainMenu {
 
     private final Scanner scanner;
-    private final AuthenticationService authService;
+    private final CanteenDataManager dataManager;
 
     public MainMenu(Scanner scanner) {
         this.scanner = scanner;
-        this.authService = new AuthenticationService();
+        this.dataManager = CanteenDataManager.getInstance();
     }
 
-    /**
-     * Displays the main menu and handles user choices in a loop.
-     */
     public void display() {
         boolean running = true;
 
@@ -37,13 +33,13 @@ public class MainMenu {
             System.out.println("  3. Administrator Login");
             System.out.println("  4. Exit");
             System.out.println();
-            System.out.print("  Enter your choice: ");
+            System.out.print("  Enter choice (1-4): ");
 
             int choice = InputValidator.readIntChoice(scanner);
 
             switch (choice) {
                 case 1:
-                    handleStudentRegistration();
+                    handleRegistration();
                     break;
                 case 2:
                     handleStudentLogin();
@@ -55,167 +51,90 @@ public class MainMenu {
                     running = false;
                     break;
                 default:
-                    System.out.println("\n  [ERROR] Invalid choice. Please enter 1-4.");
+                    System.out.println("\n  [ERROR] Invalid option. Please enter 1, 2, 3, or 4.");
             }
         }
     }
 
-    /**
-     * Prints the application banner.
-     */
     private void printBanner() {
         System.out.println();
         System.out.println("========================================");
-        System.out.println("             CANTEENX                   ");
-        System.out.println("     SMART CAMPUS CANTEEN SYSTEM        ");
+        System.out.println("               CANTEENX                 ");
+        System.out.println("     Smart Campus Canteen System        ");
         System.out.println("========================================");
-        System.out.println();
     }
 
-    /**
-     * Handles new student registration.
-     */
-    private void handleStudentRegistration() {
-        System.out.println();
-        System.out.println("========================================");
-        System.out.println("        STUDENT REGISTRATION            ");
-        System.out.println("========================================");
-        System.out.println();
+    private void handleRegistration() {
+        System.out.println("\n--- Student Registration ---");
 
-        // Collect student ID
-        System.out.print("  Student ID (e.g., STU001): ");
-        String studentId = scanner.nextLine().trim();
-        if (!InputValidator.isNonEmpty(studentId)) {
-            System.out.println("\n  [ERROR] Student ID cannot be empty.");
-            return;
-        }
+        System.out.print("  Student ID (e.g. STU105): ");
+        String id = scanner.nextLine().trim();
 
-        // Collect name
         System.out.print("  Full Name: ");
         String name = scanner.nextLine().trim();
-        if (!InputValidator.isNonEmpty(name)) {
-            System.out.println("\n  [ERROR] Name cannot be empty.");
-            return;
-        }
 
-        // Collect and validate email
         System.out.print("  Email: ");
         String email = scanner.nextLine().trim();
-        if (!InputValidator.isValidEmail(email)) {
-            System.out.println("\n  [ERROR] Invalid email format.");
-            return;
-        }
 
-        // Collect password
         System.out.print("  Password: ");
-        String password = scanner.nextLine().trim();
-        if (!InputValidator.isNonEmpty(password) || password.length() < 6) {
-            System.out.println("\n  [ERROR] Password must be at least 6 characters.");
-            return;
-        }
+        String pass = scanner.nextLine().trim();
 
-        // Collect and validate phone
-        System.out.print("  Phone (10 digits): ");
+        System.out.print("  Phone Number (10 digits): ");
         String phone = scanner.nextLine().trim();
-        if (!InputValidator.isValidPhone(phone)) {
-            System.out.println("\n  [ERROR] Phone must be exactly 10 digits.");
+
+        if (id.isEmpty() || name.isEmpty() || email.isEmpty() || pass.isEmpty()) {
+            System.out.println("\n  [ERROR] All fields are required.");
             return;
         }
 
         try {
-            Student student = authService.registerStudent(studentId, name, email, password, phone);
-            System.out.println();
-            System.out.println("  [SUCCESS] Registration successful!");
-            System.out.println("  Welcome, " + student.getName() + "!");
-            System.out.println("  You can now login with your email and password.");
-            ReportExporter.logActivity("New student registered: " + name + " (" + email + ")");
+            Student s = dataManager.registerStudent(id, name, email, pass, phone);
+            System.out.println("\n  [SUCCESS] Registered successfully!");
+            System.out.println("  Welcome, " + s.getName() + "! You can now log in using Option 2.");
         } catch (Exception e) {
             System.out.println("\n  [ERROR] Registration failed: " + e.getMessage());
         }
     }
 
-    /**
-     * Handles student login and navigation to student menu.
-     */
     private void handleStudentLogin() {
-        System.out.println();
-        System.out.println("========================================");
-        System.out.println("           STUDENT LOGIN                ");
-        System.out.println("========================================");
-        System.out.println();
-
+        System.out.println("\n--- Student Login ---");
         System.out.print("  Email: ");
         String email = scanner.nextLine().trim();
-        if (!InputValidator.isNonEmpty(email)) {
-            System.out.println("\n  [ERROR] Email cannot be empty.");
-            return;
-        }
-
         System.out.print("  Password: ");
-        String password = scanner.nextLine().trim();
-        if (!InputValidator.isNonEmpty(password)) {
-            System.out.println("\n  [ERROR] Password cannot be empty.");
-            return;
-        }
+        String pass = scanner.nextLine().trim();
 
         try {
-            User user = authService.login(email, password);
+            User user = dataManager.login(email, pass);
             if (user instanceof Student) {
-                Student student = (Student) user;
-                System.out.println("\n  [SUCCESS] Welcome back, " + student.getName() + "!");
-                ReportExporter.logActivity("Student logged in: " + student.getName());
-                StudentMenu studentMenu = new StudentMenu(scanner, student);
-                studentMenu.display();
+                Student s = (Student) user;
+                System.out.println("\n  [SUCCESS] Welcome, " + s.getName() + "!");
+                new StudentMenu(scanner, s).display();
             } else {
-                System.out.println("\n  [ERROR] This account is not a student account. Use Admin Login.");
+                System.out.println("\n  [ERROR] That is an Admin account. Please use Option 3.");
             }
         } catch (InvalidLoginException e) {
             System.out.println("\n  [ERROR] " + e.getMessage());
-        } catch (Exception e) {
-            System.out.println("\n  [ERROR] Login failed: " + e.getMessage());
         }
     }
 
-    /**
-     * Handles administrator login and navigation to admin menu.
-     * Default admin credentials: admin@canteenx.com / admin123
-     */
     private void handleAdminLogin() {
-        System.out.println();
-        System.out.println("========================================");
-        System.out.println("         ADMINISTRATOR LOGIN            ");
-        System.out.println("========================================");
-        System.out.println();
-
-        System.out.print("  Email: ");
+        System.out.println("\n--- Administrator Login ---");
+        System.out.print("  Email (default: admin@canteenx.com): ");
         String email = scanner.nextLine().trim();
-        if (!InputValidator.isNonEmpty(email)) {
-            System.out.println("\n  [ERROR] Email cannot be empty.");
-            return;
-        }
-
-        System.out.print("  Password: ");
-        String password = scanner.nextLine().trim();
-        if (!InputValidator.isNonEmpty(password)) {
-            System.out.println("\n  [ERROR] Password cannot be empty.");
-            return;
-        }
+        System.out.print("  Password (default: admin123): ");
+        String pass = scanner.nextLine().trim();
 
         try {
-            User user = authService.login(email, password);
+            User user = dataManager.login(email, pass);
             if (user instanceof Admin) {
-                Admin admin = (Admin) user;
-                System.out.println("\n  [SUCCESS] Welcome, " + admin.getName() + "!");
-                ReportExporter.logActivity("Admin logged in: " + admin.getName());
-                AdminMenu adminMenu = new AdminMenu(scanner, admin);
-                adminMenu.display();
+                Admin a = (Admin) user;
+                System.out.println("\n  [SUCCESS] Welcome, " + a.getName() + "!");
+                new AdminMenu(scanner, a).display();
             } else {
-                System.out.println("\n  [ERROR] This account is not an administrator account. Use Student Login.");
+                System.out.println("\n  [ERROR] That is a Student account. Please use Option 2.");
             }
         } catch (InvalidLoginException e) {
             System.out.println("\n  [ERROR] " + e.getMessage());
-        } catch (Exception e) {
-            System.out.println("\n  [ERROR] Login failed: " + e.getMessage());
         }
     }
 }

@@ -14,6 +14,7 @@ public class FoodItem implements Comparable<FoodItem> {
     private String description;
     private double price;
     private boolean available;
+    private int stock = 20;
 
     /** Transient field used for display purposes only (not persisted). */
     private transient String categoryName;
@@ -103,6 +104,14 @@ public class FoodItem implements Comparable<FoodItem> {
 
     public void setPrice(double price) {
         this.price = price;
+    }
+
+    public int getStock() {
+        return this.stock;
+    }
+
+    public void setStock(int stock) {
+        this.stock = stock;
     }
 
     public boolean isAvailable() {

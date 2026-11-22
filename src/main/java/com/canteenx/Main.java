@@ -1,89 +1,99 @@
 package com.canteenx;
 
+import com.canteenx.database.CanteenDataManager;
 import com.canteenx.database.DBConnection;
+import com.canteenx.model.Order;
 import com.canteenx.ui.MainMenu;
-import com.canteenx.util.ReportExporter;
 
+import java.util.Queue;
 import java.util.Scanner;
 
 /**
  * Main application entry point for CanteenX:
  * Smart Campus Canteen Ordering and Inventory Management System.
  *
- * Course: Programming in Java (25CSE0202) - Chitkara University
+ * Programming in Java (25CSE0202) - Chitkara University
  * Evaluation 1 Project.
  *
  * Demonstrates:
- * - Multithreading & Runnable (Lectures 9-12): Daemon monitor thread
- * - Thread lifecycle (NEW, RUNNABLE, TIMED_WAITING, TERMINATED)
- * - Thread safety & Basic Synchronization (Lectures 13-14): synchronized inventory lock in OrderService
- * - Clean resource management & termination
+ * - Multithreading (Lec 9-12): Background Kitchen Order Processing Daemon Thread
+ *   using Thread, Runnable, start(), run(), sleep(), and interrupt()
+ * - Concurrency & Synchronization (Lec 13-14): synchronized stock deduction in CanteenDataManager
+ * - Collections Framework (Lec 5-8): ArrayList, HashMap, PriorityQueue, Queue, Iterator
+ * - Exception Handling (Lec 3-4): Custom exceptions, try-catch-finally
+ * - OOP Concepts (Lec 1): Inheritance, Polymorphism, Encapsulation, Abstraction, Interfaces
+ * - File I/O: Exporting reports to disk
  */
 public class Main {
 
     public static void main(String[] args) {
-        // Startup Banner
         System.out.println("============================================================");
         System.out.println("          WELCOME TO CANTEENX SMART CAMPUS SYSTEM           ");
         System.out.println("    Automated Canteen Ordering & Inventory Management       ");
         System.out.println("============================================================");
-        System.out.println("  Initializing system components...");
 
-        // Demonstrate Multithreading (Lec 9-12): Background Daemon Thread
-        // Background monitor thread that simulates periodic health/order polling
-        Thread orderMonitorThread = new Thread(new OrderStatusMonitor(), "OrderMonitorThread");
-        orderMonitorThread.setDaemon(true); // Daemon thread exits automatically when main thread terminates
-        orderMonitorThread.setPriority(Thread.MIN_PRIORITY); // Lower priority so console I/O is never hindered
-        orderMonitorThread.start(); // Moves thread from NEW to RUNNABLE state
+        // Initialize Data Manager (checks MySQL, loads sample items if offline)
+        CanteenDataManager dataManager = CanteenDataManager.getInstance();
 
-        ReportExporter.logActivity("CanteenX application launched. Monitor thread started.");
+        // -------------------------------------------------------------
+        // Multithreading Demonstration (Lectures 9-12)
+        // Background Kitchen Processor Thread that simulates kitchen staff
+        // preparing placed orders in real-time.
+        // -------------------------------------------------------------
+        Thread kitchenThread = new Thread(new KitchenOrderProcessor(dataManager), "KitchenThread");
+        kitchenThread.setDaemon(true); // Daemon thread exits when main user interaction stops
+        kitchenThread.start();         // Changes state from NEW to RUNNABLE
 
-        // Start user interaction via Scanner and MainMenu
+        // User Console Interface using Scanner
         Scanner scanner = new Scanner(System.in);
         try {
             MainMenu mainMenu = new MainMenu(scanner);
             mainMenu.display();
         } catch (Exception e) {
-            System.err.println("\n[FATAL] An unexpected error occurred: " + e.getMessage());
-            e.printStackTrace();
+            System.err.println("\n[ERROR] An unexpected issue occurred: " + e.getMessage());
         } finally {
-            // Graceful shutdown sequence
-            System.out.println("\n============================================================");
-            System.out.println("  Shutting down CanteenX system...");
-
-            // Interrupt background thread if still active
-            if (orderMonitorThread.isAlive()) {
-                orderMonitorThread.interrupt();
+            // Graceful cleanup
+            if (kitchenThread.isAlive()) {
+                kitchenThread.interrupt(); // Changes state to TERMINATED
             }
-
-            // Close persistent database connection
             DBConnection.closeConnection();
-
-            // Close scanner resource
             scanner.close();
 
-            ReportExporter.logActivity("CanteenX application terminated cleanly.");
-            System.out.println("  Thank you for using CanteenX. Have a great day!");
+            System.out.println("\n============================================================");
+            System.out.println("  CanteenX closed successfully. Have a great day!");
             System.out.println("============================================================");
         }
     }
 
     /**
-     * Runnable task simulating periodic background monitoring.
-     * Demonstrates Runnable interface, run(), sleep(), and InterruptedException handling.
+     * Runnable task that processes orders in the background.
+     * Demonstrates: Runnable interface, run(), sleep(), and thread life cycle.
      */
-    private static class OrderStatusMonitor implements Runnable {
+    private static class KitchenOrderProcessor implements Runnable {
+
+        private final CanteenDataManager dataManager;
+
+        public KitchenOrderProcessor(CanteenDataManager dataManager) {
+            this.dataManager = dataManager;
+        }
+
         @Override
         public void run() {
             try {
                 while (!Thread.currentThread().isInterrupted()) {
-                    // Sleep for 60 seconds (TIMED_WAITING state)
-                    Thread.sleep(60000);
-                    // Periodic background check notification (silent logging)
-                    ReportExporter.logActivity("[MonitorThread] Background health check completed.");
+                    // Check every 10 seconds (TIMED_WAITING state)
+                    Thread.sleep(10000);
+
+                    Queue<Order> queue = dataManager.getKitchenQueue();
+                    if (!queue.isEmpty()) {
+                        Order current = queue.poll();
+                        if (current != null && "PLACED".equalsIgnoreCase(current.getStatus())) {
+                            current.setStatus("PREPARING");
+                        }
+                    }
                 }
             } catch (InterruptedException e) {
-                // Thread interrupted on shutdown (TERMINATED state)
+                // Thread interrupted on shutdown
                 Thread.currentThread().interrupt();
             }
         }
