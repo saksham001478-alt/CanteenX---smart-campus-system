@@ -1,13 +1,13 @@
 package com.canteenx.ui;
 
+import java.util.Scanner;
+
 import com.canteenx.database.CanteenDataManager;
 import com.canteenx.exceptions.InvalidLoginException;
 import com.canteenx.model.Admin;
 import com.canteenx.model.Student;
 import com.canteenx.model.User;
 import com.canteenx.util.InputValidator;
-
-import java.util.Scanner;
 
 /**
  * Main console menu for CanteenX.

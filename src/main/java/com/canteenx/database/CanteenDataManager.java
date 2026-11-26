@@ -1,15 +1,5 @@
 package com.canteenx.database;
 
-import com.canteenx.exceptions.InsufficientStockException;
-import com.canteenx.exceptions.InvalidLoginException;
-import com.canteenx.exceptions.InvalidOrderException;
-import com.canteenx.model.Admin;
-import com.canteenx.model.FoodItem;
-import com.canteenx.model.Order;
-import com.canteenx.model.OrderItem;
-import com.canteenx.model.Student;
-import com.canteenx.model.User;
-
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -24,10 +14,18 @@ import java.util.List;
 import java.util.Map;
 import java.util.Queue;
 
+import com.canteenx.exceptions.InsufficientStockException;
+import com.canteenx.exceptions.InvalidLoginException;
+import com.canteenx.exceptions.InvalidOrderException;
+import com.canteenx.model.Admin;
+import com.canteenx.model.FoodItem;
+import com.canteenx.model.Order;
+import com.canteenx.model.OrderItem;
+import com.canteenx.model.Student;
+import com.canteenx.model.User;
+
 /**
  * Central Data Manager for CanteenX.
- *
- * Designed to be easy to understand and 100% reliable for university evaluation:
  * 1. Checks if MySQL database is reachable. If yes, persists data via JDBC.
  * 2. If MySQL is offline or not configured yet, it seamlessly uses built-in
  *    collections (HashMap, ArrayList, Queue) so the project NEVER crashes
@@ -35,8 +33,6 @@ import java.util.Queue;
  *
  * Demonstrates:
  * - Collections: HashMap, ArrayList, LinkedList (as Queue)
- * - Concurrency (Lec 13-14): synchronized method for thread-safe stock deduction
- * - JDBC: Connection, PreparedStatement, ResultSet, transactions
  */
 public class CanteenDataManager {
 
